@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>SSE Test</title>
+</head>
+<body>
+<h1>SSE Messages:</h1>
+<div id="messages"></div>
+
+<script>
+    const es = new EventSource('server.php')
+
+    es.onopen = () => {
+        console.log('Connected!')
+    }
+
+    es.onmessage = (event) => {
+        console.log('Message:', event.data)
+        const div = document.createElement('div')
+        div.textContent = event.data
+        document.getElementById('messages').appendChild(div)
+    }
+
+    es.onerror = (error) => {
+        console.error('Error:', error)
+    }
+</script>
+</body>
+</html>
