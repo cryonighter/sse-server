@@ -8,7 +8,7 @@
 <div id="messages"></div>
 
 <script>
-    const es = new EventSource('server.php')
+    const es = new EventSource('server.php?topic=chat');
 
     es.onopen = () => {
         console.log('Connected!')
