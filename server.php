@@ -28,7 +28,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // GET: стриминг событий
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    $streamer = new EventStreamer($topicsDir);
+    $config = new Config(
+        filter_var(getenv('SIZE'), FILTER_VALIDATE_INT) ?: 30,
+        filter_var(getenv('TTL'), FILTER_VALIDATE_INT) ?: 3600,
+        filter_var(getenv('RETRY'), FILTER_VALIDATE_INT) ?: 3,
+        filter_var(getenv('HEARTBEAT'), FILTER_VALIDATE_INT) ?: 10,
+    );
+
+    $streamer = new EventStreamer($config, $topicsDir);
 
     try {
         $streamer->stream($topic, $_SERVER['HTTP_LAST_EVENT_ID'] ?? null);

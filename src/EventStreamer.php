@@ -2,7 +2,7 @@
 
 readonly class EventStreamer
 {
-    public function __construct(private string $topicsDir)
+    public function __construct(private Config $config, private string $topicsDir)
     {
     }
 
@@ -10,7 +10,7 @@ readonly class EventStreamer
     {
         $this->setup();
 
-        echo "retry: 3000\n\n";
+        echo "retry: ", $this->config->retry * 1000, "\n\n";
         flush();
 
         while (true) {
@@ -34,33 +34,70 @@ readonly class EventStreamer
         }
     }
 
+    /**
+     * @throws JsonException
+     */
     private function getEvents(string $topic, ?string $lastEventId): array
     {
         $events = [];
 
-        $topicFile = $this->getTopicFile($topic);
+        foreach ($this->getEventRecords($topic) as $record) {
+            if (empty($record)) {
+                continue;
+            }
 
-        if (file_exists($topicFile)) {
-            clearstatcache(true, $topicFile);
+            $event = json_decode($record, true, 512, JSON_THROW_ON_ERROR);
 
-            $content = trim(file_get_contents($topicFile));
-
-            foreach (explode("\n", $content) as $line) {
-                if (empty($line)) {
-                    continue;
-                }
-
-                $event = json_decode($line, true);
-
+            if ($event['timestamp'] + $this->config->ttl >= time()) {
                 $events[] = $event;
+            }
 
-                if ($event['id'] === $lastEventId) {
-                    $events = [];
-                }
+            if ($event['id'] === $lastEventId) {
+                $events = [];
             }
         }
 
         return $events;
+    }
+
+    private function getEventRecords(string $topic): array
+    {
+        $topicFile = $this->getTopicFile($topic);
+
+        // Если файла нет - значит просто еще никто не создавал эвенты и возвращать нечего
+        if (!file_exists($topicFile)) {
+            return [];
+        }
+
+        clearstatcache(true, $topicFile);
+
+        $handle = fopen($topicFile, 'r+');
+
+        if ($handle === false) {
+            throw new RuntimeException("Can't open file $topicFile");
+        }
+
+        if (!flock($handle, LOCK_EX)) {
+            fclose($handle);
+
+            throw new RuntimeException("Can't lock file $topicFile");
+        }
+
+        $content = stream_get_contents($handle);
+        $data = explode("\n", trim($content));
+
+        if (count($data) > $this->config->size) {
+            $data = array_slice($data, -$this->config->size);
+
+            ftruncate($handle, 0);
+            rewind($handle);
+            fwrite($handle, implode("\n", $data) . "\n");
+        }
+
+        flock($handle, LOCK_UN);
+        fclose($handle);
+
+        return $data;
     }
 
     private function setup(): void

@@ -19,6 +19,11 @@ services:
             - ./:/var/www/html
         networks:
             - sse-network
+        environment:
+            SIZE: 30
+            TTL: 3600
+            RETRY: 3
+            HEARTBEAT: 10
 
 networks:
     sse-network:
