@@ -40,10 +40,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     try {
         $streamer->stream($topic, $_SERVER['HTTP_LAST_EVENT_ID'] ?? null);
         exit(0);
-    } catch (Throwable $exception) {
-        header('Content-Type: text/plain; charset=utf-8');
-        http_response_code($exception->getCode());
-        echo $exception->getMessage();
+    } catch (Throwable) {
+        // Здесь уже отправлены SSE заголовки и какие-то данные, поэтому просто закрываем соединение
         exit(1);
     }
 }
