@@ -26,10 +26,22 @@ services:
             TTL: 3600
             RETRY: 3
             HEARTBEAT: 10
+            DRIVER: files
+            REDIS_HOST: redis
+            REDIS_PORT: 6379
+            MEMCACHED_HOST: memcached
+            MEMCACHED_PORT: 11211
+            FILE_DIR: /var/www/html/topics
 
     memcached:
         image: memcached:alpine
         container_name: sse-memcached
+        networks:
+            - sse-network
+
+    redis:
+        image: redis:alpine
+        container_name: sse-redis
         networks:
             - sse-network
 
