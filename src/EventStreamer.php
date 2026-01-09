@@ -13,14 +13,20 @@ readonly class EventStreamer
         echo "retry: ", $this->config->retry * 1000, "\n\n";
         flush();
 
+        $lastMessageTime = time();
+
         while (true) {
             if (connection_aborted()) {
                 break;
             }
 
             // Heartbeat
-            echo ":\n\n";
-            flush();
+            if (time() - $lastMessageTime > $this->config->heartbeat) {
+                echo ":\n\n";
+                flush();
+
+                $lastMessageTime = time();
+            }
 
             foreach ($this->getEvents($topic, $lastEventId) as $event) {
                 echo "id: $event[id]\n";
@@ -28,6 +34,7 @@ readonly class EventStreamer
                 flush();
 
                 $lastEventId = $event['id'];
+                $lastMessageTime = time();
             }
 
             usleep(500000); // 0.5 seconds
