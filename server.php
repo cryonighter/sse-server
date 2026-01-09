@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $publisher = new EventPublisher($topicsDir);
 
     try {
-        $publisher->publish($topic, file_get_contents('php://input'));
+        $publisher->publish($topic, file_get_contents('php://input'), $_GET['id'] ?? null);
         exit(0);
     } catch (Throwable $exception) {
         header('Content-Type: text/plain; charset=utf-8');

@@ -9,7 +9,7 @@ readonly class EventPublisher
         }
     }
 
-    public function publish(string $topic, string $data, ?string $id = null): void
+    public function publish(string $topic, string $data, ?string $eventId = null): void
     {
         header('Content-Type: text/plain; charset=utf-8');
 
@@ -18,7 +18,7 @@ readonly class EventPublisher
         }
 
         $event = new Event(
-            id: $id ?? uniqid('', true),
+            id: $eventId ?? uniqid('', true),
             timestamp: microtime(true),
             data: $data,
         );
