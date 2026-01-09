@@ -1,6 +1,7 @@
 <?php
 
 use EventRecordDriver\FileEventRecordDriver;
+use EventRecordDriver\MemcachedEventRecordDriver;
 
 spl_autoload_register(function(string $class): void {
     $file = __DIR__ . '/src/' . str_replace('\\', '/', $class) . '.php';
@@ -10,9 +11,6 @@ spl_autoload_register(function(string $class): void {
     }
 });
 
-$topicsDir = __DIR__ . '/topics';
-$topic = $_GET['topic'] ?? 'default';
-
 $config = new Config(
     filter_var(getenv('SIZE'), FILTER_VALIDATE_INT) ?: 30,
     filter_var(getenv('TTL'), FILTER_VALIDATE_INT) ?: 3600,
@@ -20,7 +18,22 @@ $config = new Config(
     filter_var(getenv('HEARTBEAT'), FILTER_VALIDATE_INT) ?: 10,
 );
 
-$eventRecordDriver = new FileEventRecordDriver($topicsDir, $config);
+$driverType = getenv('DRIVER') ?: 'memcached';
+
+$eventRecordDriver = match ($driverType) {
+    'memcached' => new MemcachedEventRecordDriver(
+        host: getenv('MEMCACHED_HOST') ?: 'memcached',
+        port: (int)(getenv('MEMCACHED_PORT') ?: 11211),
+        config: $config,
+    ),
+    'file' => new FileEventRecordDriver(
+        topicsDir: __DIR__ . '/topics',
+        config: $config,
+    ),
+    default => throw new RuntimeException("Unknown driver: $driverType")
+};
+
+$topic = $_GET['topic'] ?? 'default';
 
 // POST: публикация события
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

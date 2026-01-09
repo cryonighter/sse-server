@@ -13,7 +13,9 @@ services:
             - sse-network
 
     php:
-        image: php:8.5-fpm
+        build:
+            context: ./docker/php
+            dockerfile: Dockerfile
         container_name: sse-php
         volumes:
             - ./:/var/www/html
@@ -24,6 +26,12 @@ services:
             TTL: 3600
             RETRY: 3
             HEARTBEAT: 10
+
+    memcached:
+        image: memcached:alpine
+        container_name: sse-memcached
+        networks:
+            - sse-network
 
 networks:
     sse-network:
