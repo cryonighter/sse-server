@@ -29,11 +29,11 @@ readonly class EventStreamer
             }
 
             foreach ($this->getEvents($topic, $lastEventId) as $event) {
-                echo "id: $event[id]\n";
-                echo "data: $event[data]\n\n";
+                echo "id: $event->id\n";
+                echo "data: $event->data\n\n";
                 flush();
 
-                $lastEventId = $event['id'];
+                $lastEventId = $event->id;
                 $lastMessageTime = time();
             }
 
@@ -42,6 +42,8 @@ readonly class EventStreamer
     }
 
     /**
+     * @return Event[]
+     *
      * @throws JsonException
      */
     private function getEvents(string $topic, ?string $lastEventId): array
@@ -53,13 +55,13 @@ readonly class EventStreamer
                 continue;
             }
 
-            $event = json_decode($record, true, 512, JSON_THROW_ON_ERROR);
+            $event = Event::fromJson($record);
 
-            if ($event['timestamp'] + $this->config->ttl >= time()) {
+            if ($event->timestamp + $this->config->ttl >= microtime(true)) {
                 $events[] = $event;
             }
 
-            if ($event['id'] === $lastEventId) {
+            if ($event->id === $lastEventId) {
                 $events = [];
             }
         }

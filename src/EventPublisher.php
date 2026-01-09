@@ -17,15 +17,15 @@ readonly class EventPublisher
             throw new InvalidArgumentException('Event data is empty', 400);
         }
 
+        $event = new Event(
+            id: $id ?? uniqid('', true),
+            timestamp: microtime(true),
+            data: $data,
+        );
+
         $topicFile = $this->getTopicFile($topic);
 
-        $event = [
-            'id' => $id ?? uniqid('', true),
-            'timestamp' => microtime(true),
-            'data' => $data,
-        ];
-
-        file_put_contents($topicFile, json_encode($event) . "\n", FILE_APPEND | LOCK_EX);
+        file_put_contents($topicFile, "$event\n", FILE_APPEND | LOCK_EX);
 
         echo 'Event published';
     }
