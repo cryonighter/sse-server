@@ -1,9 +1,13 @@
 <?php
 
+use EventRecordDriver\EventRecordDriverInterface;
+
 readonly class EventStreamer
 {
-    public function __construct(private Config $config, private string $topicsDir)
-    {
+    public function __construct(
+        private EventRecordDriverInterface $eventRecordDriver,
+        private Config $config,
+    ) {
     }
 
     public function stream(string $topic, ?string $lastEventId = null): void
@@ -50,7 +54,7 @@ readonly class EventStreamer
     {
         $events = [];
 
-        foreach ($this->getEventRecords($topic) as $record) {
+        foreach ($this->eventRecordDriver->getEventRecords($topic) as $record) {
             if (empty($record)) {
                 continue;
             }
@@ -67,46 +71,6 @@ readonly class EventStreamer
         }
 
         return $events;
-    }
-
-    private function getEventRecords(string $topic): array
-    {
-        $topicFile = $this->getTopicFile($topic);
-
-        // Если файла нет - значит просто еще никто не создавал эвенты и возвращать нечего
-        if (!file_exists($topicFile)) {
-            return [];
-        }
-
-        clearstatcache(true, $topicFile);
-
-        $handle = fopen($topicFile, 'r+');
-
-        if ($handle === false) {
-            throw new RuntimeException("Can't open file $topicFile");
-        }
-
-        if (!flock($handle, LOCK_EX)) {
-            fclose($handle);
-
-            throw new RuntimeException("Can't lock file $topicFile");
-        }
-
-        $content = stream_get_contents($handle);
-        $data = explode("\n", trim($content));
-
-        if (count($data) > $this->config->size) {
-            $data = array_slice($data, -$this->config->size);
-
-            ftruncate($handle, 0);
-            rewind($handle);
-            fwrite($handle, implode("\n", $data) . "\n");
-        }
-
-        flock($handle, LOCK_UN);
-        fclose($handle);
-
-        return $data;
     }
 
     private function setup(): void
@@ -128,10 +92,5 @@ readonly class EventStreamer
         }
 
         set_time_limit(0);
-    }
-
-    private function getTopicFile(string $topic): string
-    {
-        return $this->topicsDir . '/' . sha1($topic) . '.txt';
     }
 }

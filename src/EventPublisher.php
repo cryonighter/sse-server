@@ -1,14 +1,16 @@
 <?php
 
+use EventRecordDriver\EventRecordDriverInterface;
+
 readonly class EventPublisher
 {
-    public function __construct(private string $topicsDir)
+    public function __construct(private EventRecordDriverInterface $eventRecordDriver)
     {
-        if (!is_dir($topicsDir)) {
-            mkdir($topicsDir, 0755, true);
-        }
     }
 
+    /**
+     * @throws JsonException
+     */
     public function publish(string $topic, string $data, ?string $eventId = null): void
     {
         header('Content-Type: text/plain; charset=utf-8');
@@ -23,15 +25,8 @@ readonly class EventPublisher
             data: $data,
         );
 
-        $topicFile = $this->getTopicFile($topic);
-
-        file_put_contents($topicFile, "$event\n", FILE_APPEND | LOCK_EX);
+        $this->eventRecordDriver->addEventRecord($topic, json_encode($event, JSON_THROW_ON_ERROR));
 
         echo 'Event published';
-    }
-
-    private function getTopicFile(string $topic): string
-    {
-        return $this->topicsDir . '/' . sha1($topic) . '.txt';
     }
 }

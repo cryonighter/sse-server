@@ -1,5 +1,7 @@
 <?php
 
+use EventRecordDriver\FileEventRecordDriver;
+
 spl_autoload_register(function(string $class): void {
     $file = __DIR__ . '/src/' . str_replace('\\', '/', $class) . '.php';
 
@@ -11,9 +13,18 @@ spl_autoload_register(function(string $class): void {
 $topicsDir = __DIR__ . '/topics';
 $topic = $_GET['topic'] ?? 'default';
 
+$config = new Config(
+    filter_var(getenv('SIZE'), FILTER_VALIDATE_INT) ?: 30,
+    filter_var(getenv('TTL'), FILTER_VALIDATE_INT) ?: 3600,
+    filter_var(getenv('RETRY'), FILTER_VALIDATE_INT) ?: 3,
+    filter_var(getenv('HEARTBEAT'), FILTER_VALIDATE_INT) ?: 10,
+);
+
+$eventRecordDriver = new FileEventRecordDriver($topicsDir, $config);
+
 // POST: публикация события
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $publisher = new EventPublisher($topicsDir);
+    $publisher = new EventPublisher($eventRecordDriver);
 
     try {
         $publisher->publish($topic, file_get_contents('php://input'), $_GET['id'] ?? null);
@@ -28,14 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // GET: стриминг событий
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    $config = new Config(
-        filter_var(getenv('SIZE'), FILTER_VALIDATE_INT) ?: 30,
-        filter_var(getenv('TTL'), FILTER_VALIDATE_INT) ?: 3600,
-        filter_var(getenv('RETRY'), FILTER_VALIDATE_INT) ?: 3,
-        filter_var(getenv('HEARTBEAT'), FILTER_VALIDATE_INT) ?: 10,
-    );
-
-    $streamer = new EventStreamer($config, $topicsDir);
+    $streamer = new EventStreamer($eventRecordDriver, $config);
 
     try {
         $streamer->stream($topic, $_SERVER['HTTP_LAST_EVENT_ID'] ?? null);
