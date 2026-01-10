@@ -10,6 +10,9 @@ readonly class EventStreamer
     ) {
     }
 
+    /**
+     * @throws JsonException
+     */
     public function stream(string $topic, ?string $lastEventId = null): void
     {
         $this->setup();
@@ -33,6 +36,9 @@ readonly class EventStreamer
             }
 
             foreach ($this->getEvents($topic, $lastEventId) as $event) {
+                if ($event->type) {
+                    echo "event: $event->type\n";
+                }
                 echo "id: $event->id\n";
                 echo "data: $event->data\n\n";
                 flush();

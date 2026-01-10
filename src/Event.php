@@ -6,6 +6,7 @@ readonly class Event implements JsonSerializable
         public string $id,
         public float $timestamp,
         public string $data,
+        public ?string $type = null,
     ) {
     }
 
@@ -24,6 +25,7 @@ readonly class Event implements JsonSerializable
             id: $data['id'],
             timestamp: $data['timestamp'],
             data: $data['data'],
+            type: $data['type'] ?? null,
         );
     }
 
@@ -33,6 +35,7 @@ readonly class Event implements JsonSerializable
             'id' => $this->id,
             'timestamp' => $this->timestamp,
             'data' => $this->data,
+            ...($this->type ? ['type' => $this->type] : []),
         ];
     }
 

@@ -11,7 +11,7 @@ readonly class EventPublisher
     /**
      * @throws JsonException
      */
-    public function publish(string $topic, string $data, ?string $eventId = null): void
+    public function publish(string $topic, string $data, ?string $eventId = null, ?string $type = null): void
     {
         header('Content-Type: text/plain; charset=utf-8');
 
@@ -23,6 +23,7 @@ readonly class EventPublisher
             id: $eventId ?? uniqid('', true),
             timestamp: microtime(true),
             data: $data,
+            type: $type,
         );
 
         $this->eventRecordDriver->addEventRecord($topic, json_encode($event, JSON_THROW_ON_ERROR));

@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $publisher = new EventPublisher($eventRecordDriver);
 
     try {
-        $publisher->publish($topic, file_get_contents('php://input'), $_GET['id'] ?? null);
+        $publisher->publish($topic, file_get_contents('php://input'), $_GET['id'] ?? null, $_GET['type'] ?? null);
         exit(0);
     } catch (Throwable $exception) {
         header('Content-Type: text/plain; charset=utf-8');
