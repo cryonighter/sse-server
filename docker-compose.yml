@@ -26,7 +26,7 @@ services:
             TTL: 3600
             RETRY: 3
             HEARTBEAT: 10
-            DRIVER: sqlite
+            DRIVER: apcu
             REDIS_HOST: redis
             REDIS_PORT: 6379
             MEMCACHED_HOST: memcached

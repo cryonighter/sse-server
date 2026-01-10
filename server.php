@@ -1,5 +1,6 @@
 <?php
 
+use EventRecordDriver\ApcuEventRecordDriver;
 use EventRecordDriver\FileEventRecordDriver;
 use EventRecordDriver\MemcachedEventRecordDriver;
 use EventRecordDriver\RedisEventRecordDriver;
@@ -31,6 +32,9 @@ $eventRecordDriver = match ($driverType) {
     'memcached' => new MemcachedEventRecordDriver(
         host: getenv('MEMCACHED_HOST') ?: 'memcached',
         port: (int)(getenv('MEMCACHED_PORT') ?: 11211),
+        config: $config,
+    ),
+    'apcu' => new ApcuEventRecordDriver(
         config: $config,
     ),
     'sqlite' => new SqliteEventRecordDriver(
