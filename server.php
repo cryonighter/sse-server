@@ -3,6 +3,7 @@
 use EventRecordDriver\FileEventRecordDriver;
 use EventRecordDriver\MemcachedEventRecordDriver;
 use EventRecordDriver\RedisEventRecordDriver;
+use EventRecordDriver\SqliteEventRecordDriver;
 
 spl_autoload_register(function(string $class): void {
     $file = __DIR__ . '/src/' . str_replace('\\', '/', $class) . '.php';
@@ -32,8 +33,12 @@ $eventRecordDriver = match ($driverType) {
         port: (int)(getenv('MEMCACHED_PORT') ?: 11211),
         config: $config,
     ),
+    'sqlite' => new SqliteEventRecordDriver(
+        dbPath: getenv('SQLITE_PATH') ?: __DIR__ . '/storage/events.db',
+        config: $config,
+    ),
     'files' => new FileEventRecordDriver(
-        topicsDir: getenv('FILE_DIR') ?: __DIR__ . '/topics',
+        topicsDir: getenv('FILE_DIR') ?: __DIR__ . '/storage/topics',
         config: $config,
     ),
     default => throw new RuntimeException("Unknown driver: $driverType")

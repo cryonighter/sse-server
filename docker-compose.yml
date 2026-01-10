@@ -26,12 +26,13 @@ services:
             TTL: 3600
             RETRY: 3
             HEARTBEAT: 10
-            DRIVER: files
+            DRIVER: sqlite
             REDIS_HOST: redis
             REDIS_PORT: 6379
             MEMCACHED_HOST: memcached
             MEMCACHED_PORT: 11211
-            FILE_DIR: /var/www/html/topics
+            SQLITE_PATH: /var/www/html/storage/events.db
+            FILE_DIR: /var/www/html/storage/topics
 
     memcached:
         image: memcached:alpine
