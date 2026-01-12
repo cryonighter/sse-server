@@ -1,11 +1,9 @@
 <?php
 
-use EventRecordDriver\EventRecordDriverInterface;
-
 readonly class EventStreamer
 {
     public function __construct(
-        private EventRecordDriverInterface $eventRecordDriver,
+        private EventHistory $eventHistory,
         private Config $config,
     ) {
     }
@@ -35,7 +33,7 @@ readonly class EventStreamer
                 $lastMessageTime = time();
             }
 
-            foreach ($this->getEvents($topic, $lastEventId) as $event) {
+            foreach ($this->eventHistory->getEvents($topic, $lastEventId) as $event) {
                 if ($event->type) {
                     echo "event: $event->type\n";
                 }
@@ -49,34 +47,6 @@ readonly class EventStreamer
 
             usleep(500000); // 0.5 seconds
         }
-    }
-
-    /**
-     * @return Event[]
-     *
-     * @throws JsonException
-     */
-    private function getEvents(string $topic, ?string $lastEventId): array
-    {
-        $events = [];
-
-        foreach ($this->eventRecordDriver->getEventRecords($topic) as $record) {
-            if (empty($record)) {
-                continue;
-            }
-
-            $event = Event::fromJson($record);
-
-            if ($event->timestamp + $this->config->ttl >= microtime(true)) {
-                $events[] = $event;
-            }
-
-            if ($event->id === $lastEventId) {
-                $events = [];
-            }
-        }
-
-        return $events;
     }
 
     private function setup(): void

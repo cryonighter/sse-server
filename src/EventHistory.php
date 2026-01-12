@@ -2,7 +2,7 @@
 
 use EventRecordDriver\EventRecordDriverInterface;
 
-readonly class EventStorage
+readonly class EventHistory
 {
     public function __construct(
         private EventRecordDriverInterface $eventRecordDriver,

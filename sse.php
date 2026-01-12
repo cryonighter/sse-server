@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // GET: стриминг событий
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    $streamer = new EventStreamer($eventRecordDriver, $config);
+    $streamer = new EventStreamer(new EventHistory($eventRecordDriver, $config), $config);
 
     try {
         $streamer->stream($topic, $_SERVER['HTTP_LAST_EVENT_ID'] ?? null);
