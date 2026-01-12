@@ -1,10 +1,6 @@
 <?php
 
-use EventRecordDriver\ApcuEventRecordDriver;
-use EventRecordDriver\FileEventRecordDriver;
-use EventRecordDriver\MemcachedEventRecordDriver;
-use EventRecordDriver\RedisEventRecordDriver;
-use EventRecordDriver\SqliteEventRecordDriver;
+use Factory\EventRecordDriverFactory;
 
 spl_autoload_register(function(string $class): void {
     $file = __DIR__ . '/src/' . str_replace('\\', '/', $class) . '.php';
@@ -21,32 +17,7 @@ $config = new Config(
     filter_var(getenv('HEARTBEAT'), FILTER_VALIDATE_INT) ?: 10,
 );
 
-$driverType = getenv('DRIVER') ?: 'files';
-
-$eventRecordDriver = match ($driverType) {
-    'redis' => new RedisEventRecordDriver(
-        host: getenv('REDIS_HOST') ?: 'redis',
-        port: (int)(getenv('REDIS_PORT') ?: 6379),
-        config: $config,
-    ),
-    'memcached' => new MemcachedEventRecordDriver(
-        host: getenv('MEMCACHED_HOST') ?: 'memcached',
-        port: (int)(getenv('MEMCACHED_PORT') ?: 11211),
-        config: $config,
-    ),
-    'apcu' => new ApcuEventRecordDriver(
-        config: $config,
-    ),
-    'sqlite' => new SqliteEventRecordDriver(
-        dbPath: getenv('SQLITE_PATH') ?: __DIR__ . '/storage/events.db',
-        config: $config,
-    ),
-    'files' => new FileEventRecordDriver(
-        topicsDir: getenv('FILE_DIR') ?: __DIR__ . '/storage/topics',
-        config: $config,
-    ),
-    default => throw new RuntimeException("Unknown driver: $driverType")
-};
+$eventRecordDriver = new EventRecordDriverFactory()->create($config);
 
 $topic = $_GET['topic'] ?? 'default';
 
