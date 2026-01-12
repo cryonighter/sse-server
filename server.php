@@ -18,13 +18,15 @@ $topic = $_GET['topic'] ?? 'default';
 
 // POST: публикация события
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    header('Content-Type: text/plain; charset=utf-8');
+
     $publisher = new EventPublisher($eventRecordDriver);
 
     try {
         $publisher->publish($topic, file_get_contents('php://input'), $_GET['id'] ?? null, $_GET['type'] ?? null);
+        echo 'Event published';
         exit(0);
     } catch (Throwable $exception) {
-        header('Content-Type: text/plain; charset=utf-8');
         http_response_code($exception->getCode());
         echo $exception->getMessage();
         exit(1);
