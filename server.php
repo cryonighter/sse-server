@@ -1,5 +1,6 @@
 <?php
 
+use Factory\ConfigFactory;
 use Factory\EventRecordDriverFactory;
 
 spl_autoload_register(function(string $class): void {
@@ -10,13 +11,7 @@ spl_autoload_register(function(string $class): void {
     }
 });
 
-$config = new Config(
-    filter_var(getenv('SIZE'), FILTER_VALIDATE_INT) ?: 30,
-    filter_var(getenv('TTL'), FILTER_VALIDATE_INT) ?: 3600,
-    filter_var(getenv('RETRY'), FILTER_VALIDATE_INT) ?: 3,
-    filter_var(getenv('HEARTBEAT'), FILTER_VALIDATE_INT) ?: 10,
-);
-
+$config = new ConfigFactory()->create();
 $eventRecordDriver = new EventRecordDriverFactory()->create($config);
 
 $topic = $_GET['topic'] ?? 'default';
