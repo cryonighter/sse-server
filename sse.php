@@ -3,13 +3,7 @@
 use Factory\ConfigFactory;
 use Factory\EventRecordDriverFactory;
 
-spl_autoload_register(function(string $class): void {
-    $file = __DIR__ . '/src/' . str_replace('\\', '/', $class) . '.php';
-
-    if (file_exists($file)) {
-        require_once $file;
-    }
-});
+require 'autoload.php';
 
 $config = new ConfigFactory()->create();
 $eventRecordDriver = new EventRecordDriverFactory()->create($config);
