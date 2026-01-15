@@ -17,7 +17,9 @@ $eventStorage = new EventHistory($eventRecordDriver, $config);
 
 $topicChannels = new SwooleChannelManager();
 
-$server = new Server('0.0.0.0', 9502);
+$serverPort = getenv('PORT') ?: 9502;
+
+$server = new Server('0.0.0.0', $serverPort);
 
 $server->set(
     [
@@ -136,5 +138,5 @@ $server->on('request', function (Request $request, Response $response) use ($pub
     $response->end('Only GET or POST methods are allowed');
 });
 
-echo "Server started at http://127.0.0.1:9502\n";
+echo "Server started at http://127.0.0.1:$serverPort\n";
 $server->start();
