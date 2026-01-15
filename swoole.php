@@ -13,9 +13,9 @@ require 'autoload.php';
 $config = new ConfigFactory()->create();
 $eventRecordDriver = new EventRecordDriverFactory()->create($config);
 $publisher = new EventPublisher($eventRecordDriver);
-$eventStorage = new EventHistory($eventRecordDriver, $config);
+$eventHistory = new EventHistory($eventRecordDriver, $config);
 
-$topicChannels = new SwooleChannelManager();
+$topicChannelManager = new SwooleChannelManager();
 
 $corsOrigin = getenv('CORS_ORIGIN') ?: '*';
 $serverPort = getenv('PORT') ?: 9502;
@@ -31,7 +31,7 @@ $server->set(
     ],
 );
 
-$server->on('request', function (Request $request, Response $response) use ($publisher, $eventStorage, $config, $topicChannels, $corsOrigin) {
+$server->on('request', function (Request $request, Response $response) use ($publisher, $eventHistory, $config, $topicChannelManager, $corsOrigin) {
     $requestMethod = $request->server['request_method'];
 
     // CORS заголовки
@@ -76,7 +76,7 @@ $server->on('request', function (Request $request, Response $response) use ($pub
                 $request->get['type'] ?? null,
             );
 
-            foreach ($topicChannels->getByTopic($topic) as $channel) {
+            foreach ($topicChannelManager->getByTopic($topic) as $channel) {
                 if (!$channel->push($event, 0)) {
                     error_log('Failed to push event to channel: ' . $channel->errCode);
 
@@ -102,13 +102,13 @@ $server->on('request', function (Request $request, Response $response) use ($pub
 
         $response->write('retry: ' . ($config->retry * 1000) . "\n\n");
 
-        go(function () use ($eventStorage, $response, $topic, $lastEventId, $config, $topicChannels) {
-            $channel = $topicChannels->create($topic, $config->size);
+        go(function () use ($eventHistory, $response, $topic, $lastEventId, $config, $topicChannelManager) {
+            $channel = $topicChannelManager->create($topic, $config->size);
             $output = new SwooleOutputAdapter($response);
 
             try {
                 // Отправка событий из истории
-                foreach ($eventStorage->getEvents($topic, $lastEventId) as $event) {
+                foreach ($eventHistory->getEvents($topic, $lastEventId) as $event) {
                     $output->write(EventMessageFormatter::format($event));
                 }
 
@@ -147,7 +147,7 @@ $server->on('request', function (Request $request, Response $response) use ($pub
             } catch (Throwable $exception) {
                 error_log('SSE error: ' . $exception->getMessage());
             } finally {
-                $topicChannels->delete($topic, $channel);
+                $topicChannelManager->delete($topic, $channel);
 
                 if ($response->isWritable()) {
                     $response->end();
