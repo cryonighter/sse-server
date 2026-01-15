@@ -4,9 +4,11 @@ use ChannelManager\SwooleChannelManager;
 use Factory\ConfigFactory;
 use Factory\EventRecordDriverFactory;
 use OutputAdapter\SwooleOutputAdapter;
+use Swoole\Coroutine;
 use Swoole\Http\Server;
 use Swoole\Http\Request;
 use Swoole\Http\Response;
+use Swoole\Table;
 
 require 'autoload.php';
 
@@ -17,21 +19,78 @@ $eventHistory = new EventHistory($eventRecordDriver, $config);
 
 $topicChannelManager = new SwooleChannelManager();
 
+$eventTable = new Table(10240);
+$eventTable->column('topic', Table::TYPE_STRING, 255);
+$eventTable->column('data', Table::TYPE_STRING, 65535);
+$eventTable->column('worker_id', Table::TYPE_INT);
+$eventTable->column('timestamp', Table::TYPE_FLOAT);
+$eventTable->create();
+
 $corsOrigin = getenv('CORS_ORIGIN') ?: '*';
 $serverPort = getenv('PORT') ?: 9502;
+$workerNum = getenv('WORKER_NUM') ?: swoole_cpu_num();
 
 $server = new Server('0.0.0.0', $serverPort);
 
 $server->set(
     [
-        'worker_num' => 1,
+        'worker_num' => $workerNum,
         'enable_coroutine' => true,
         'max_coroutine' => 100000,
         'output_buffer_size' => 128 * 1024,
     ],
 );
 
-$server->on('request', function (Request $request, Response $response) use ($publisher, $eventHistory, $config, $topicChannelManager, $corsOrigin) {
+$server->on('workerStart', function (Server $server, int $workerId) use ($eventTable, $config, $topicChannelManager) {
+    echo "Worker #$workerId started\n";
+
+    go(function () use ($eventTable, $workerId, $config, $topicChannelManager) {
+        $processedEvents = [];
+        $cleanupCounter = 0;
+
+        while (true) {
+            Coroutine::sleep(0.01);
+
+            foreach ($eventTable as $key => $row) {
+                if ($row['worker_id'] === $workerId || isset($processedEvents[$key])) {
+                    continue;
+                }
+
+                $event = unserialize($row['data']);
+
+                if ($event === false) {
+                    continue;
+                }
+
+                $topicChannelManager->pushToTopic($row['topic'], $event);
+
+                $processedEvents[$key] = microtime(true);
+            }
+
+            $cleanupCounter++;
+
+            if ($cleanupCounter >= 100) {
+                $now = microtime(true);
+
+                foreach ($eventTable as $key => $row) {
+                    if ($now - $row['timestamp'] > 5) {
+                        $eventTable->del($key);
+                    }
+                }
+
+                foreach ($processedEvents as $key => $timestamp) {
+                    if ($now - $timestamp > 5) {
+                        unset($processedEvents[$key]);
+                    }
+                }
+
+                $cleanupCounter = 0;
+            }
+        }
+    });
+});
+
+$server->on('request', function (Request $request, Response $response) use ($publisher, $eventHistory, $config, $topicChannelManager, $eventTable, $server, $corsOrigin) {
     $requestMethod = $request->server['request_method'];
 
     // CORS заголовки
@@ -76,12 +135,17 @@ $server->on('request', function (Request $request, Response $response) use ($pub
                 $request->get['type'] ?? null,
             );
 
-            foreach ($topicChannelManager->getByTopic($topic) as $channel) {
-                if (!$channel->push($event, 0)) {
-                    error_log('Failed to push event to channel: ' . $channel->errCode);
+            $topicChannelManager->pushToTopic($topic, $event);
 
-                    $channel->close();
-                }
+            if ($server->setting['worker_num'] > 1) {
+                $workerId = $server->getWorkerId();
+
+                $eventTable->set(uniqid("{$workerId}_", true), [
+                    'topic' => $topic,
+                    'data' => serialize($event),
+                    'worker_id' => $workerId,
+                    'timestamp' => microtime(true),
+                ]);
             }
 
             $response->end('Event published');
@@ -163,5 +227,5 @@ $server->on('request', function (Request $request, Response $response) use ($pub
     $response->end('Only GET or POST methods are allowed');
 });
 
-echo "Server started at http://127.0.0.1:$serverPort\n";
+echo "Server started at http://127.0.0.1:$serverPort with $workerNum workers\n";
 $server->start();

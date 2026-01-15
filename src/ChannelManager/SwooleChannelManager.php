@@ -2,6 +2,7 @@
 
 namespace ChannelManager;
 
+use Event;
 use Swoole\Coroutine\Channel;
 
 class SwooleChannelManager
@@ -21,6 +22,9 @@ class SwooleChannelManager
         return $channel;
     }
 
+    /**
+     * @return Channel[]
+     */
     public function getByTopic(string $topic): array
     {
         return $this->channels[$topic] ?? [];
@@ -35,5 +39,16 @@ class SwooleChannelManager
         }
 
         $channel->close();
+    }
+
+    public function pushToTopic(mixed $topic, Event $event): void
+    {
+        foreach ($this->getByTopic($topic) as $channel) {
+            if (!$channel->push($event, 0)) {
+                error_log('Failed to push event to channel: ' . $channel->errCode);
+
+                $channel->close();
+            }
+        }
     }
 }
