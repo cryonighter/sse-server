@@ -11,7 +11,7 @@ readonly class EventPublisher
     /**
      * @throws JsonException
      */
-    public function publish(string $topic, string $data, ?string $eventId = null, ?string $type = null): void
+    public function publish(string $topic, string $data, ?string $eventId = null, ?string $type = null): Event
     {
         if (empty($data)) {
             throw new InvalidArgumentException('Event data is empty', 400);
@@ -25,5 +25,7 @@ readonly class EventPublisher
         );
 
         $this->eventRecordDriver->addEventRecord($topic, json_encode($event, JSON_THROW_ON_ERROR));
+
+        return $event;
     }
 }

@@ -2,6 +2,7 @@
 
 use Factory\ConfigFactory;
 use Factory\EventRecordDriverFactory;
+use OutputAdapter\StandardOutputAdapter;
 
 require 'autoload.php';
 
@@ -17,7 +18,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $publisher = new EventPublisher($eventRecordDriver);
 
     try {
-        $publisher->publish($topic, file_get_contents('php://input'), $_GET['id'] ?? null, $_GET['type'] ?? null);
+        $publisher->publish(
+            $topic,
+            file_get_contents('php://input'),
+            $_GET['id'] ?? null,
+            $_GET['type'] ?? null,
+        );
         echo 'Event published';
         exit(0);
     } catch (Throwable $exception) {
@@ -29,7 +35,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // GET: стриминг событий
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    $streamer = new EventStreamer(new EventHistory($eventRecordDriver, $config), $config);
+    header('Content-Type: text/event-stream');
+    header('Cache-Control: no-cache');
+    header('Connection: keep-alive');
+    header('X-Accel-Buffering: no');
+
+    if (function_exists('apache_setenv')) {
+        apache_setenv('no-gzip', '1');
+    }
+
+    ini_set('output_buffering', 'off');
+    ini_set('zlib.output_compression', false);
+
+    while (ob_get_level() > 0) {
+        ob_end_flush();
+    }
+
+    set_time_limit(0);
+
+    $streamer = new EventStreamer(
+        new StandardOutputAdapter(),
+        new EventHistory($eventRecordDriver, $config),
+        $config,
+    );
 
     try {
         $streamer->stream($topic, $_SERVER['HTTP_LAST_EVENT_ID'] ?? null);

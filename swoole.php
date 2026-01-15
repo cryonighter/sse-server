@@ -1,8 +1,9 @@
 <?php
 
+use ChannelManager\SwooleChannelManager;
 use Factory\ConfigFactory;
 use Factory\EventRecordDriverFactory;
-use Swoole\Coroutine;
+use OutputAdapter\SwooleOutputAdapter;
 use Swoole\Http\Server;
 use Swoole\Http\Request;
 use Swoole\Http\Response;
@@ -14,29 +15,39 @@ $eventRecordDriver = new EventRecordDriverFactory()->create($config);
 $publisher = new EventPublisher($eventRecordDriver);
 $eventStorage = new EventHistory($eventRecordDriver, $config);
 
+$topicChannels = new SwooleChannelManager();
+
 $server = new Server('0.0.0.0', 9502);
 
 $server->set(
     [
-        'worker_num' => 4,
+        'worker_num' => 1,
         'enable_coroutine' => true,
         'max_coroutine' => 100000,
-        'output_buffer_size' => 128 * 1024, // 128KB
+        'output_buffer_size' => 128 * 1024,
     ],
 );
 
-$server->on('request', function (Request $request, Response $response) use ($publisher, $eventStorage, $config) {
+$server->on('request', function (Request $request, Response $response) use ($publisher, $eventStorage, $config, $topicChannels) {
     $topic = $request->get['topic'] ?? 'default';
 
     if ($request->server['request_method'] === 'POST') {
         try {
-            // POST запросы тоже могут быть в корутине, если драйвер поддерживает async
-            $publisher->publish(
+            $event = $publisher->publish(
                 $topic,
                 $request->rawContent(),
                 $request->get['id'] ?? null,
                 $request->get['type'] ?? null,
             );
+
+            foreach ($topicChannels->getByTopic($topic) as $channel) {
+                if (!$channel->push($event, 0)) {
+                    error_log('Failed to push event to channel: ' . $channel->errCode);
+
+                    $channel->close();
+                }
+            }
+
             $response->end('Event published');
         } catch (Throwable $exception) {
             $response->status($exception->getCode() ?: 500);
@@ -55,46 +66,53 @@ $server->on('request', function (Request $request, Response $response) use ($pub
 
         $response->write('retry: ' . ($config->retry * 1000) . "\n\n");
 
-        go(function () use ($eventStorage, $response, $topic, $lastEventId, $config) {
-            $lastMessageTime = time();
+        go(function () use ($eventStorage, $response, $topic, $lastEventId, $config, $topicChannels) {
+            $channel = $topicChannels->create($topic, $config->size);
+            $output = new SwooleOutputAdapter($response);
 
             try {
+                // Отправка событий из истории
+                foreach ($eventStorage->getEvents($topic, $lastEventId) as $event) {
+                    $output->write(EventMessageFormatter::format($event));
+                }
+
+                $lastMessageTime = time();
+
+                // Ожидание новых событий из канала
                 while (true) {
-                    if ($response->isWritable() === false) {
+                    if (!$output->isWritable()) {
+                        break;
+                    }
+
+                    $timeSinceLastMessage = time() - $lastMessageTime;
+                    $timeUntilHeartbeat = max(0.1, $config->heartbeat - $timeSinceLastMessage);
+
+                    $event = $channel->pop($timeUntilHeartbeat);
+
+                    if ($event) {
+                        $output->write(EventMessageFormatter::format($event));
+
+                        $lastMessageTime = time();
+
+                        continue;
+                    }
+
+                    if ($channel->errCode === SWOOLE_CHANNEL_CLOSED) {
                         break;
                     }
 
                     // Heartbeat
-                    if (time() - $lastMessageTime > $config->heartbeat) {
-                        if (!$response->write(":\n\n")) {
-                            // Буфер переполнен - отдаём управление планировщику и даем время клиенту прочитать
-                            Coroutine::sleep(0.1);
-                            continue;
-                        }
+                    if ($timeSinceLastMessage >= $config->heartbeat) {
+                        $output->write(":\n\n");
+
                         $lastMessageTime = time();
                     }
-
-                    foreach ($eventStorage->getEvents($topic, $lastEventId) as $event) {
-                        $message = '';
-                        if ($event->type) {
-                            $message .= "event: $event->type\n";
-                        }
-                        $message .= "id: $event->id\n";
-                        $message .= "data: $event->data\n\n";
-
-                        if (!$response->write($message)) {
-                            break;
-                        }
-
-                        $lastEventId = $event->id;
-                        $lastMessageTime = time();
-                    }
-
-                    Coroutine::sleep(0.5);
                 }
             } catch (Throwable $exception) {
-                error_log('SSE connection error: ' . $exception->getMessage());
+                error_log('SSE error: ' . $exception->getMessage());
             } finally {
+                $topicChannels->delete($topic, $channel);
+
                 if ($response->isWritable()) {
                     $response->end();
                 }
