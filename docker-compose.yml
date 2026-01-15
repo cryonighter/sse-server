@@ -33,6 +33,7 @@ services:
             MEMCACHED_PORT: 11211
             SQLITE_PATH: /var/www/html/storage/events.db
             FILE_DIR: /var/www/html/storage/topics
+            CORS_ORIGIN: '*'
 
     memcached:
         image: memcached:alpine

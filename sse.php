@@ -9,10 +9,27 @@ require 'autoload.php';
 $config = new ConfigFactory()->create();
 $eventRecordDriver = new EventRecordDriverFactory()->create($config);
 
+$corsOrigin = getenv('CORS_ORIGIN') ?: null;
+$requestMethod = $_SERVER['REQUEST_METHOD'];
+
+// CORS заголовки
+if ($corsOrigin) {
+    header('Access-Control-Allow-Origin: ' . $corsOrigin);
+    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type, Last-Event-ID');
+    header('Access-Control-Expose-Headers: Content-Type');
+
+    // Обработка preflight запроса
+    if ($requestMethod === 'OPTIONS') {
+        http_response_code(204);
+        exit(0);
+    }
+}
+
 $topic = $_GET['topic'] ?? 'default';
 
 // POST: публикация события
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($requestMethod === 'POST') {
     header('Content-Type: text/plain; charset=utf-8');
 
     $publisher = new EventPublisher($eventRecordDriver);
@@ -34,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // GET: стриминг событий
-if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+if ($requestMethod=== 'GET') {
     header('Content-Type: text/event-stream');
     header('Cache-Control: no-cache');
     header('Connection: keep-alive');

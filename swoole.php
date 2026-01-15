@@ -17,6 +17,7 @@ $eventStorage = new EventHistory($eventRecordDriver, $config);
 
 $topicChannels = new SwooleChannelManager();
 
+$corsOrigin = getenv('CORS_ORIGIN') ?: '*';
 $serverPort = getenv('PORT') ?: 9502;
 
 $server = new Server('0.0.0.0', $serverPort);
@@ -30,7 +31,24 @@ $server->set(
     ],
 );
 
-$server->on('request', function (Request $request, Response $response) use ($publisher, $eventStorage, $config, $topicChannels) {
+$server->on('request', function (Request $request, Response $response) use ($publisher, $eventStorage, $config, $topicChannels, $corsOrigin) {
+    $requestMethod = $request->server['request_method'];
+
+    // CORS заголовки
+    if ($corsOrigin) {
+        $response->header('Access-Control-Allow-Origin', $corsOrigin);
+        $response->header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+        $response->header('Access-Control-Allow-Headers', 'Content-Type, Last-Event-ID');
+        $response->header('Access-Control-Expose-Headers', 'Content-Type');
+
+        // Обработка preflight запроса
+        if ($requestMethod === 'OPTIONS') {
+            $response->status(204);
+            $response->end();
+            return;
+        }
+    }
+
     $path = parse_url($request->server['request_uri'] ?? '/', PHP_URL_PATH);
 
     if ($path !== '/sse') {
@@ -42,7 +60,7 @@ $server->on('request', function (Request $request, Response $response) use ($pub
 
     $topic = $request->get['topic'] ?? 'default';
 
-    if ($request->server['request_method'] === 'POST') {
+    if ($requestMethod === 'POST') {
         try {
             $event = $publisher->publish(
                 $topic,
@@ -67,7 +85,7 @@ $server->on('request', function (Request $request, Response $response) use ($pub
         return;
     }
 
-    if ($request->server['request_method'] === 'GET') {
+    if ($requestMethod === 'GET') {
         $response->header('Content-Type', 'text/event-stream');
         $response->header('Cache-Control', 'no-cache');
         $response->header('Connection', 'keep-alive');
