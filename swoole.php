@@ -51,6 +51,13 @@ $server->on('request', function (Request $request, Response $response) use ($pub
 
     $path = parse_url($request->server['request_uri'] ?? '/', PHP_URL_PATH);
 
+    if ($path === '/health') {
+        $response->status(200);
+        $response->header('Content-Type', 'application/json');
+        $response->end(json_encode(['status' => 'ok']));
+        return;
+    }
+
     if ($path !== '/sse') {
         $response->status(404);
         $response->header('Content-Type', 'text/plain; charset=utf-8');
