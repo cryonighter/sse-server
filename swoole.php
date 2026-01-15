@@ -29,6 +29,15 @@ $server->set(
 );
 
 $server->on('request', function (Request $request, Response $response) use ($publisher, $eventStorage, $config, $topicChannels) {
+    $path = parse_url($request->server['request_uri'] ?? '/', PHP_URL_PATH);
+
+    if ($path !== '/sse') {
+        $response->status(404);
+        $response->header('Content-Type', 'text/plain; charset=utf-8');
+        $response->end('Not Found');
+        return;
+    }
+
     $topic = $request->get['topic'] ?? 'default';
 
     if ($request->server['request_method'] === 'POST') {
@@ -123,7 +132,8 @@ $server->on('request', function (Request $request, Response $response) use ($pub
     }
 
     $response->status(405);
-    $response->end('Only GET or POST methods are allowed.');
+    $response->header('Content-Type', 'text/plain; charset=utf-8');
+    $response->end('Only GET or POST methods are allowed');
 });
 
 echo "Server started at http://127.0.0.1:9502\n";
