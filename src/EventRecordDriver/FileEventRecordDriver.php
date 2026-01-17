@@ -5,34 +5,22 @@ namespace EventRecordDriver;
 use Config;
 use RuntimeException;
 
-class FileEventRecordDriver implements EventRecordDriverInterface
+readonly class FileEventRecordDriver implements EventRecordDriverInterface
 {
     public function __construct(
-        private readonly string $topicsDir,
-        private readonly Config $config,
+        private string $topicsDir,
+        private Config $config,
     ) {
         if (!is_dir($topicsDir)) {
             mkdir($topicsDir, 0755, true);
         }
     }
 
-    function addEventRecord(string $topic, string $record): void
-    {
-        file_put_contents($this->getTopicFile($topic), "$record\n", FILE_APPEND | LOCK_EX);
-    }
-
-    function getEventRecords(string $topic): array
+    public function addEventRecord(string $topic, string $record): void
     {
         $topicFile = $this->getTopicFile($topic);
 
-        // Если файла нет - значит просто еще никто не создавал эвенты и возвращать нечего
-        if (!file_exists($topicFile)) {
-            return [];
-        }
-
-        clearstatcache(true, $topicFile);
-
-        $handle = fopen($topicFile, 'r+');
+        $handle = fopen($topicFile, 'c+');
 
         if ($handle === false) {
             throw new RuntimeException("Can't open file $topicFile");
@@ -45,20 +33,38 @@ class FileEventRecordDriver implements EventRecordDriverInterface
         }
 
         $content = stream_get_contents($handle);
-        $data = explode("\n", trim($content));
+
+        $data = $content ? explode("\n", trim($content)) : [];
+
+        $data[] = $record;
 
         if (count($data) > $this->config->size) {
             $data = array_slice($data, -$this->config->size);
-
-            ftruncate($handle, 0);
-            rewind($handle);
-            fwrite($handle, implode("\n", $data) . "\n");
         }
+
+        ftruncate($handle, 0);
+        rewind($handle);
+        fwrite($handle, implode("\n", $data) . "\n");
 
         flock($handle, LOCK_UN);
         fclose($handle);
+    }
 
-        return $data;
+    public function getEventRecords(string $topic): array
+    {
+        $topicFile = $this->getTopicFile($topic);
+
+        if (!file_exists($topicFile)) {
+            return [];
+        }
+
+        $content = file($topicFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+
+        if ($content === false) {
+            throw new RuntimeException("Can't read file $topicFile");
+        }
+
+        return $content;
     }
 
     private function getTopicFile(string $topic): string
