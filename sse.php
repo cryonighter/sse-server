@@ -2,7 +2,7 @@
 
 use Factory\ConfigFactory;
 use Factory\EventRecordDriverFactory;
-use OutputAdapter\StandardOutputAdapter;
+use OutputAdapter\DefaultOutputAdapter;
 
 require 'autoload.php';
 
@@ -71,7 +71,7 @@ if ($requestMethod=== 'GET') {
     set_time_limit(0);
 
     $streamer = new EventStreamer(
-        new StandardOutputAdapter(),
+        new DefaultOutputAdapter(),
         new EventHistory($eventRecordDriver, $config),
         $config,
     );
@@ -88,5 +88,5 @@ if ($requestMethod=== 'GET') {
 // Другие методы не поддерживаются
 http_response_code(405);
 header('Content-Type: text/plain; charset=utf-8');
-echo 'Only GET or POST methods are allowed.';
+echo 'Only GET or POST methods are allowed';
 exit(1);

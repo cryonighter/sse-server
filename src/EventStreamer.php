@@ -1,11 +1,11 @@
 <?php
 
-use OutputAdapter\StandardOutputAdapter;
+use OutputAdapter\DefaultOutputAdapter;
 
 readonly class EventStreamer
 {
     public function __construct(
-        private StandardOutputAdapter $output,
+        private DefaultOutputAdapter $output,
         private EventHistory $eventHistory,
         private Config $config,
     ) {

@@ -2,7 +2,7 @@
 
 namespace OutputAdapter;
 
-readonly class StandardOutputAdapter implements OutputAdapterInterface
+readonly class DefaultOutputAdapter implements OutputAdapterInterface
 {
     public function write(string $data): void
     {
