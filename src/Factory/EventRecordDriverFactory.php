@@ -3,6 +3,7 @@
 namespace Factory;
 
 use Config;
+use Env;
 use EventRecordDriver\EventRecordDriverInterface;
 use EventRecordDriver\ApcuEventRecordDriver;
 use EventRecordDriver\FileEventRecordDriver;
@@ -15,32 +16,42 @@ readonly class EventRecordDriverFactory
 {
     public function create(Config $config): EventRecordDriverInterface
     {
-        $driverType = getenv('DRIVER') ?: 'files';
+        $driverType = getenv(Env::DRIVER) ?: 'files';
 
         return match ($driverType) {
             'redis' => new RedisEventRecordDriver(
-                host: getenv('REDIS_HOST') ?: 'redis',
-                port: (int)(getenv('REDIS_PORT') ?: 6379),
+                host: getenv(Env::REDIS_HOST) ?: 'redis',
+                port: (int)(getenv(Env::REDIS_PORT) ?: 6379),
                 config: $config,
             ),
             'memcached' => new MemcachedEventRecordDriver(
-                host: getenv('MEMCACHED_HOST') ?: 'memcached',
-                port: (int)(getenv('MEMCACHED_PORT') ?: 11211),
+                host: getenv(Env::MEMCACHED_HOST) ?: 'memcached',
+                port: (int)(getenv(Env::MEMCACHED_PORT) ?: 11211),
                 config: $config,
             ),
             'apcu' => new ApcuEventRecordDriver(
                 config: $config,
             ),
             'sqlite' => new SqliteEventRecordDriver(
-                dbPath: getenv('SQLITE_PATH') ?: $this->defaultFileStorageDir() . '/events.db',
+                dbPath: getenv(Env::SQLITE_PATH) ?: $this->defaultSQLiteStorage(),
                 config: $config,
             ),
             'files' => new FileEventRecordDriver(
-                topicsDir: getenv('FILE_DIR') ?: $this->defaultFileStorageDir() . '/topics',
+                topicsDir: getenv(Env::FILE_DIR) ?: $this->defaultFileStorage(),
                 config: $config,
             ),
             default => throw new RuntimeException("Unknown driver: $driverType")
         };
+    }
+
+    protected function defaultSQLiteStorage(): string
+    {
+        return $this->defaultFileStorageDir() . '/events.db';
+    }
+
+    protected function defaultFileStorage(): string
+    {
+        return $this->defaultFileStorageDir() . '/topics';
     }
 
     private function defaultFileStorageDir(): string

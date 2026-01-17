@@ -9,7 +9,7 @@ require 'autoload.php';
 $config = new ConfigFactory()->create();
 $eventRecordDriver = new EventRecordDriverFactory()->create($config);
 
-$corsOrigin = getenv('CORS_ORIGIN') ?: null;
+$corsOrigin = getenv(Env::CORS_ORIGIN) ?: null;
 $requestMethod = $_SERVER['REQUEST_METHOD'];
 
 // CORS заголовки

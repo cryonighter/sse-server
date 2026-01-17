@@ -26,7 +26,7 @@ $eventTable->column('worker_id', Table::TYPE_INT);
 $eventTable->column('timestamp', Table::TYPE_FLOAT);
 $eventTable->create();
 
-$corsOrigin = getenv('CORS_ORIGIN') ?: '*';
+$corsOrigin = getenv(Env::CORS_ORIGIN) ?: '*';
 $serverPort = getenv('PORT') ?: 9502;
 $workerNum = getenv('WORKER_NUM') ?: swoole_cpu_num();
 
