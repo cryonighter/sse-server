@@ -10,6 +10,8 @@ use EventRecordDriver\FileEventRecordDriver;
 use EventRecordDriver\MemcachedEventRecordDriver;
 use EventRecordDriver\RedisEventRecordDriver;
 use EventRecordDriver\SqliteEventRecordDriver;
+use EventStorageAdapter\MemcachedAdapter\DefaultMemcachedAdapter;
+use EventStorageAdapter\RedisAdapter\DefaultRedisAdapter;
 use RuntimeException;
 
 readonly class EventRecordDriverFactory
@@ -20,14 +22,18 @@ readonly class EventRecordDriverFactory
 
         return match ($driverType) {
             'redis' => new RedisEventRecordDriver(
-                host: getenv(Env::REDIS_HOST) ?: 'redis',
-                port: (int)(getenv(Env::REDIS_PORT) ?: 6379),
-                config: $config,
+                new DefaultRedisAdapter(
+                    getenv(Env::REDIS_HOST) ?: 'redis',
+                    getenv(Env::REDIS_PORT) ?: 6379,
+                ),
+                $config,
             ),
             'memcached' => new MemcachedEventRecordDriver(
-                host: getenv(Env::MEMCACHED_HOST) ?: 'memcached',
-                port: (int)(getenv(Env::MEMCACHED_PORT) ?: 11211),
-                config: $config,
+                new DefaultMemcachedAdapter(
+                    getenv(Env::MEMCACHED_HOST) ?: 'memcached',
+                    getenv(Env::MEMCACHED_PORT) ?: 11211,
+                ),
+                $config,
             ),
             'apcu' => new ApcuEventRecordDriver(
                 config: $config,

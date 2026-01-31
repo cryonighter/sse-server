@@ -3,24 +3,14 @@
 namespace EventRecordDriver;
 
 use Config;
-use Memcached;
-use RuntimeException;
+use EventStorageAdapter\MemcachedAdapter\MemcachedAdapterInterface;
 
-class MemcachedEventRecordDriver implements EventRecordDriverInterface
+readonly class MemcachedEventRecordDriver implements EventRecordDriverInterface
 {
-    private Memcached $memcached;
-
     public function __construct(
-        string $host,
-        int $port,
-        private readonly Config $config,
+        private MemcachedAdapterInterface $memcached,
+        private Config $config,
     ) {
-        $this->memcached = new Memcached();
-        $this->memcached->addServer($host, $port);
-
-        if (!$this->memcached->getStats()) {
-            throw new RuntimeException("Can't connect to Memcached at $host:$port");
-        }
     }
 
     public function addEventRecord(string $topic, string $record): void

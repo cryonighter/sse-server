@@ -3,23 +3,14 @@
 namespace EventRecordDriver;
 
 use Config;
-use Redis;
-use RuntimeException;
+use EventStorageAdapter\RedisAdapter\RedisAdapterInterface;
 
-class RedisEventRecordDriver implements EventRecordDriverInterface
+readonly class RedisEventRecordDriver implements EventRecordDriverInterface
 {
-    private Redis $redis;
-
     public function __construct(
-        string $host,
-        int $port,
-        private readonly Config $config,
+        private RedisAdapterInterface $redis,
+        private Config $config,
     ) {
-        $this->redis = new Redis();
-
-        if (!$this->redis->connect($host, $port)) {
-            throw new RuntimeException("Can't connect to Redis at $host:$port");
-        }
     }
 
     public function addEventRecord(string $topic, string $record): void

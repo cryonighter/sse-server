@@ -2,7 +2,7 @@
 
 use ChannelManager\SwooleChannelManager;
 use Factory\ConfigFactory;
-use Factory\EventRecordDriverFactory;
+use Factory\SwooleEventRecordDriverFactory;
 use OutputAdapter\SwooleOutputAdapter;
 use Swoole\Coroutine;
 use Swoole\Http\Server;
@@ -13,7 +13,7 @@ use Swoole\Table;
 require 'autoload.php';
 
 $config = new ConfigFactory()->create();
-$eventRecordDriver = new EventRecordDriverFactory()->create($config);
+$eventRecordDriver = new SwooleEventRecordDriverFactory()->create($config);
 $publisher = new EventPublisher($eventRecordDriver);
 $eventHistory = new EventHistory($eventRecordDriver, $config);
 

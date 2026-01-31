@@ -8,6 +8,7 @@
 <div id="messages"></div>
 
 <script>
+    //const es = new EventSource('http://127.0.0.1:9502/sse?topic=chat');
     const es = new EventSource('sse.php?topic=chat');
 
     es.onopen = () => {
